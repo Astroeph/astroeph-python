@@ -8,9 +8,19 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # A release of all packages: release.yml of the repository astroeph.
+  workflow_call:
+    inputs:
+      refs:
+        description: The commit of each repository, as JSON
+        type: string
+        required: true
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-python-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || inputs.refs) && '["ubuntu-latest","windows-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
         version: ["3.10", "3.14"]
         exclude:
           - os: macos-15-intel
@@ -32,15 +42,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          repository: ${{ github.repository_owner }}/astroeph-python
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-python'] || github.sha }}
           path: astroeph-python
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph'] }}
           path: astroeph
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph-c
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-c'] }}
           path: astroeph-c
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: dtolnay/rust-toolchain@stable
@@ -63,13 +77,13 @@ jobs:
           WHEEL_PLATFORM=macosx_11_0_arm64 pip wheel --no-deps -w dist .
       - uses: actions/upload-artifact@v5
         with:
-          name: ${{ matrix.os }}-${{ matrix.version }}
+          name: python-${{ matrix.os }}-${{ matrix.version }}
           path: astroeph-python/dist
 
   # Built on an old system, so that it also runs on old servers (glibc 2.28:
   # Debian 10, RHEL 8 and later).
   linux:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || inputs.refs
     strategy:
       matrix:
         include:
@@ -86,15 +100,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          repository: ${{ github.repository_owner }}/astroeph-python
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-python'] || github.sha }}
           path: astroeph-python
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph'] }}
           path: astroeph
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/astroeph-c
+          ref: ${{ fromJSON(inputs.refs || '{}')['astroeph-c'] }}
           path: astroeph-c
           token: ${{ secrets.ASTROEPH_READ || github.token }}
       - uses: dtolnay/rust-toolchain@stable
@@ -104,5 +122,5 @@ jobs:
           python3.12 -m pip wheel --no-deps -w dist .
       - uses: actions/upload-artifact@v5
         with:
-          name: linux-${{ matrix.arch }}
+          name: python-linux-${{ matrix.arch }}
           path: astroeph-python/dist
