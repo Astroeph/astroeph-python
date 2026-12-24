@@ -36,12 +36,14 @@ class BuildPython(build_py):
 def wheel_platform(system):
     """For which systems the library was compiled; `system` is what this Python
     was compiled for, which on a Mac may be both kinds of processor."""
+    # Set when building for release, e.g. manylinux_2_28_x86_64.
+    if "WHEEL_PLATFORM" in os.environ:
+        return os.environ["WHEEL_PLATFORM"]
     if sys.platform == "darwin":
         # The oldest systems that tools/build.sh compiles for.
         arm = platform.machine() == "arm64"
         system = "macosx_11_0_arm64" if arm else "macosx_10_12_x86_64"
-    # Set when building for release on Linux, e.g. manylinux_2_28_x86_64.
-    return os.environ.get("WHEEL_PLATFORM", system)
+    return system
 
 
 class Wheel(bdist_wheel):

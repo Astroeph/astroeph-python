@@ -2,6 +2,8 @@ name: CI
 
 # The other AstroEph repositories are checked out beside this one. The secret
 # ASTROEPH_READ is only needed while one of them is private.
+# GitHub often has no free Mac with an Apple chip: release files for these are
+# compiled on an Intel Mac, and apple-chip.yml tests on a real one.
 on:
   push:
   pull_request:
@@ -17,8 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
         version: ["3.10", "3.14"]
+        exclude:
+          - os: macos-15-intel
+            version: "3.10"
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -47,6 +52,15 @@ jobs:
           pip install pytest
           python -m pytest
           pip wheel --no-deps -w dist .
+      - if: runner.os == 'macOS'
+        name: The same for Apple chips
+        run: |
+          rustup target add aarch64-apple-darwin
+          tools/build.sh macos-arm64
+          test "$(lipo -archs src/astroeph/libastroeph.dylib)" = arm64
+          codesign --verify src/astroeph/libastroeph.dylib
+          rm -rf build
+          WHEEL_PLATFORM=macosx_11_0_arm64 pip wheel --no-deps -w dist .
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.os }}-${{ matrix.version }}
