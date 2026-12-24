@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astroeph"
+version = "0.1.0"
+authors = [{ name = "Laxman Adhikari" }]
+description = "AstroEph ephemeris engine for Python: planets, houses, ayanamshas, sunrise and eclipses, offline and with the data built in."
+readme = "README.md"
+keywords = ["ephemeris", "astronomy", "astrology", "planets", "houses", "ayanamsha", "eclipse", "sunrise"]
+requires-python = ">=3.10"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "COMMERCIAL.md", "NOTICE", "THIRD_PARTY_NOTICES.txt"]
+classifiers = [
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://astroeph.com"
+Documentation = "https://astroeph.com/docs/"
+Source = "https://github.com/Astroeph/astroeph-python"
+
+[dependency-groups]
+dev = ["pytest>=8.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+astroeph = ["py.typed", "*.so", "*.dylib", "*.dll"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

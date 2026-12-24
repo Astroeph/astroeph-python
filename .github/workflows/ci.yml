@@ -1,0 +1,94 @@
+name: CI
+
+# The other AstroEph repositories are checked out beside this one. The secret
+# ASTROEPH_READ is only needed while one of them is private.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every push: Linux. Started by hand: every system, for a release.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","windows-latest","macos-latest","macos-15-intel"]' || '["ubuntu-latest"]') }}
+        version: ["3.10", "3.14"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: astroeph-python
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-python
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.version }}
+      - run: |
+          tools/build.sh
+          pip install pytest
+          python -m pytest
+          pip wheel --no-deps -w dist .
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.os }}-${{ matrix.version }}
+          path: astroeph-python/dist
+
+  # Built on an old system, so that it also runs on old servers (glibc 2.28:
+  # Debian 10, RHEL 8 and later).
+  linux:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: astroeph-python
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: astroeph-python
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph
+          path: astroeph
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/astroeph-c
+          path: astroeph-c
+          token: ${{ secrets.ASTROEPH_READ || github.token }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          tools/build.sh
+          export WHEEL_PLATFORM=manylinux_2_28_${{ matrix.arch }}
+          python3.12 -m pip wheel --no-deps -w dist .
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux-${{ matrix.arch }}
+          path: astroeph-python/dist
